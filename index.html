@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Viking21</title>
+
+  <!-- 防止深色模式首屏闪烁 -->
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('viking21-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. Apple Glassmorphism 设计变量 (Light / Dark)
+       ========================================================================== */
+    :root {
+      --bg-base: #eaf1fb;
+      --orb-1: rgba(96, 165, 250, 0.42);
+      --orb-2: rgba(167, 139, 250, 0.34);
+      --orb-3: rgba(56, 189, 248, 0.36);
+
+      --glass-bg: rgba(255, 255, 255, 0.42);
+      --glass-bg-hover: rgba(255, 255, 255, 0.56);
+      --glass-bg-modal: rgba(255, 255, 255, 0.68);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --glass-border-hover: rgba(255, 255, 255, 0.8);
+      --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      --glass-shadow: 0 8px 30px rgba(31, 41, 55, 0.06), 0 1px 2px rgba(31, 41, 55, 0.03);
+      --glass-shadow-hover: 0 16px 40px rgba(31, 41, 55, 0.1), 0 2px 6px rgba(31, 41, 55, 0.04);
+
+      --pill-bg: rgba(255, 255, 255, 0.45);
+      --pill-bg-hover: rgba(255, 255, 255, 0.72);
+      --dashed-border: rgba(15, 23, 42, 0.14);
+
+      --text-primary: #1d1d1f;
+      --text-secondary: #515866;
+      --text-muted: #6e7787;
+      --accent: #0071e3;
+
+      --sheen-color: rgba(255, 255, 255, 0.48);
+      --overlay-bg: rgba(15, 23, 42, 0.24);
+
+      --ease-apple: cubic-bezier(0.25, 1, 0.5, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-base: #070b14;
+      --orb-1: rgba(37, 99, 235, 0.32);
+      --orb-2: rgba(99, 102, 241, 0.26);
+      --orb-3: rgba(20, 184, 166, 0.24);
+
+      --glass-bg: rgba(28, 32, 44, 0.42);
+      --glass-bg-hover: rgba(38, 44, 60, 0.56);
+      --glass-bg-modal: rgba(24, 28, 40, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-border-hover: rgba(255, 255, 255, 0.22);
+      --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.2);
+      --glass-shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.25);
+
+      --pill-bg: rgba(255, 255, 255, 0.08);
+      --pill-bg-hover: rgba(255, 255, 255, 0.16);
+      --dashed-border: rgba(255, 255, 255, 0.16);
+
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a8b8;
+      --text-muted: #7c8598;
+      --accent: #3898ff;
+
+      --sheen-color: rgba(255, 255, 255, 0.12);
+      --overlay-bg: rgba(0, 0, 0, 0.55);
+    }
+
+    /* ==========================================================================
+       2. 基础重置与环境光背景
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      transition: background-color 0.35s var(--ease-apple), color 0.35s var(--ease-apple);
+    }
+
+    body {
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      line-height: 1.45;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* 动态弥散渐变光斑层 */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(88px);
+      will-change: transform;
+      opacity: 0.9;
+    }
+
+    .orb-1 {
+      width: 54vw;
+      height: 54vw;
+      max-width: 680px;
+      max-height: 680px;
+      top: -16%;
+      left: -10%;
+      background: var(--orb-1);
+      animation: drift1 22s ease-in-out infinite alternate;
+    }
+
+    .orb-2 {
+      width: 48vw;
+      height: 48vw;
+      max-width: 620px;
+      max-height: 620px;
+      top: 18%;
+      right: -12%;
+      background: var(--orb-2);
+      animation: drift2 26s ease-in-out infinite alternate;
+    }
+
+    .orb-3 {
+      width: 50vw;
+      height: 50vw;
+      max-width: 640px;
+      max-height: 640px;
+      bottom: -22%;
+      left: 24%;
+      background: var(--orb-3);
+      animation: drift3 24s ease-in-out infinite alternate;
+    }
+
+    @keyframes drift1 {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(5%, 7%) scale(1.08); }
+    }
+
+    @keyframes drift2 {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-6%, 5%) scale(1.06); }
+    }
+
+    @keyframes drift3 {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(4%, -6%) scale(1.05); }
+    }
+
+    /* 极细磨砂噪点层，增强毛玻璃触感 */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* ==========================================================================
+       3. 主容器与悬浮毛玻璃顶栏
+       ========================================================================== */
+    .page-wrap {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .glass-surface {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), var(--glass-specular);
+    }
+
+    .navbar {
+      position: sticky;
+      top: 16px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-radius: 999px;
+      margin-bottom: 32px;
+      transition: background-color 0.3s var(--ease-apple), border-color 0.3s var(--ease-apple), box-shadow 0.3s var(--ease-apple);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      padding-left: 2px;
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--pill-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-specular);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s var(--ease-apple);
+    }
+
+    .nav-btn:hover {
+      background: var(--pill-bg-hover);
+      color: var(--text-primary);
+    }
+
+    .nav-btn-icon {
+      width: 30px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .kbd {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* ==========================================================================
+       4. 区块标题与网格布局
+       ========================================================================== */
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .section:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+      margin-bottom: 12px;
+      padding-left: 4px;
+    }
+
+    .wiki-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    /* ==========================================================================
+       5. 毛玻璃卡片与鼠标跟随反光
+       ========================================================================== */
+    .glass-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      overflow: hidden;
+      transition: transform 0.3s var(--ease-apple), background-color 0.3s var(--ease-apple), border-color 0.3s var(--ease-apple), box-shadow 0.3s var(--ease-apple);
+    }
+
+    /* 鼠标悬停径向玻璃高光 */
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--sheen-color), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-2px);
+      background: var(--glass-bg-hover);
+      border-color: var(--glass-border-hover);
+      box-shadow: var(--glass-shadow-hover), var(--glass-specular);
+    }
+
+    .glass-card:hover::before {
+      opacity: 1;
+    }
+
+    .card-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      position: relative;
+      z-index: 1;
+    }
+
+    [data-theme="dark"] .card-badge {
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    /* 品牌柔和半透明色调 */
+    .tone-amber { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+    .tone-green { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    .tone-blue  { background: rgba(59, 130, 246, 0.16); color: #2563eb; }
+    .tone-coral { background: rgba(249, 115, 22, 0.16); color: #ea580c; }
+    .tone-slate { background: rgba(100, 116, 139, 0.15); color: #475569; }
+
+    [data-theme="dark"] .tone-amber { background: rgba(251, 191, 36, 0.18); color: #fbbf24; }
+    [data-theme="dark"] .tone-green { background: rgba(52, 211, 153, 0.18); color: #34d399; }
+    [data-theme="dark"] .tone-blue  { background: rgba(96, 165, 250, 0.18); color: #60a5fa; }
+    [data-theme="dark"] .tone-coral { background: rgba(251, 146, 60, 0.18); color: #fb923c; }
+    [data-theme="dark"] .tone-slate { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+
+    .card-body {
+      min-width: 0;
+      flex: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-arrow {
+      position: relative;
+      z-index: 1;
+      color: var(--text-muted);
+      opacity: 0.65;
+      flex-shrink: 0;
+      transition: transform 0.25s var(--ease-apple), color 0.25s var(--ease-apple), opacity 0.25s var(--ease-apple);
+    }
+
+    .glass-card:hover .card-arrow {
+      color: var(--accent);
+      opacity: 1;
+      transform: translate(2px, -2px);
+    }
+
+    /* ==========================================================================
+       6. 常用链接区域（空状态占位 / 后续链接网格）
+       ========================================================================== */
+    .links-placeholder {
+      padding: 12px;
+      border-radius: 18px;
+    }
+
+    .links-placeholder-inner {
+      border: 1px dashed var(--dashed-border);
+      border-radius: 12px;
+      padding: 26px 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .links-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       7. Spotlight 毛玻璃搜索弹窗 (⌘K / Ctrl+K)
+       ========================================================================== */
+    .spotlight-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--overlay-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 14vh 16px 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s var(--ease-apple);
+    }
+
+    .spotlight-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .spotlight-modal {
+      width: 100%;
+      max-width: 500px;
+      border-radius: 18px;
+      background: var(--glass-bg-modal);
+      backdrop-filter: blur(32px) saturate(200%);
+      -webkit-backdrop-filter: blur(32px) saturate(200%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22), var(--glass-specular);
+      overflow: hidden;
+      transform: scale(0.97) translateY(-6px);
+      transition: transform 0.22s var(--ease-apple);
+    }
+
+    .spotlight-overlay.open .spotlight-modal {
+      transform: scale(1) translateY(0);
+    }
+
+    .spotlight-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .spotlight-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .spotlight-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .spotlight-list {
+      max-height: 300px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .spotlight-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      font-size: 13px;
+      transition: background-color 0.15s ease;
+    }
+
+    .spotlight-item.active,
+    .spotlight-item:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .spotlight-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .spotlight-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--pill-bg);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .spotlight-item.active .spotlight-tag,
+    .spotlight-item:hover .spotlight-tag {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .spotlight-name {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spotlight-empty {
+      padding: 28px 16px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       8. 响应式适配
+       ========================================================================== */
+    @media (max-width: 680px) {
+      .page-wrap {
+        padding: 18px 14px 48px;
+      }
+
+      .navbar {
+        top: 12px;
+        margin-bottom: 24px;
+      }
+
+      .wiki-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .links-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 420px) {
+      .links-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .search-text {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 柔和环境弥散光斑与噪点 -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <div class="page-wrap">
+    <!-- 顶部悬浮毛玻璃导航栏 -->
+    <header class="navbar glass-surface">
+      <a href="#" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </span>
+        <span id="brand-name">Viking21</span>
+      </a>
+
+      <div class="nav-actions">
+        <button id="search-btn" class="nav-btn" type="button" aria-label="搜索">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span class="search-text">搜索</span>
+          <span class="kbd">⌘K</span>
+        </button>
+
+        <button id="theme-btn" class="nav-btn nav-btn-icon" type="button" aria-label="切换主题" title="切换浅色/深色主题"></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- 知识库 -->
+      <section class="section" aria-labelledby="heading-wikis">
+        <h2 id="heading-wikis" class="section-title">知识库</h2>
+        <div id="wiki-grid" class="wiki-grid"></div>
+      </section>
+
+      <!-- 常用链接 -->
+      <section class="section" aria-labelledby="heading-links">
+        <h2 id="heading-links" class="section-title">常用链接</h2>
+        <div id="links-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Spotlight 搜索弹窗 -->
+  <div id="spotlight-overlay" class="spotlight-overlay" role="dialog" aria-modal="true" aria-label="快速搜索">
+    <div class="spotlight-modal">
+      <div class="spotlight-header">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="spotlight-input" class="spotlight-input" type="text" placeholder="搜索知识库或链接..." autocomplete="off">
+        <span class="kbd">ESC</span>
+      </div>
+      <div id="spotlight-list" class="spotlight-list"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       ★ 站点配置中心 (SITE_CONFIG)
+       以后新增知识库或补充常用链接，只需直接编辑下方数组即可
+       ========================================================================== */
+    const SITE_CONFIG = {
+      brand: "Viking21",
+
+      // 知识库列表（可选 tone: "tone-amber" | "tone-green" | "tone-blue" | "tone-coral" | "tone-slate"）
+      wikis: [
+        {
+          name: "EY-IGAAP2026",
+          url: "https://viking21alex.github.io/IGAAP2026/",
+          tone: "tone-amber"
+        },
+        {
+          name: "Deloitte-iGAAP",
+          url: "https://viking21alex.github.io/Deloitte-iGAAP",
+          tone: "tone-green"
+        },
+        {
+          name: "KPMG-Insights-IFRS",
+          url: "https://viking21alex.github.io/KPMG-Insights-IFRS",
+          tone: "tone-blue"
+        },
+        {
+          name: "Manual of accounting IFRS",
+          url: "https://viking21alex.github.io/IFRS22",
+          tone: "tone-coral"
+        }
+      ],
+
+      // 常用链接（后续按 { name: "名称", url: "https://..." } 格式添加即可自动渲染为网格）
+      links: []
+    };
+
+    const ICONS = {
+      book: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>`,
+      link: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>`,
+      arrow: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>`,
+      sun: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`,
+      moon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatDisplayUrl(rawUrl) {
+      try {
+        const u = new URL(rawUrl);
+        const path = u.pathname.replace(/\/+$/, "");
+        return u.hostname + (path ? path : "");
+      } catch (e) {
+        return rawUrl;
+      }
+    }
+
+    /* 绑定鼠标跟随玻璃反光 */
+    function bindCardSheen(container) {
+      container.querySelectorAll(".glass-card").forEach(card => {
+        card.addEventListener("mousemove", (e) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+          card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+        });
+      });
+    }
+
+    function renderWikis() {
+      const grid = document.getElementById("wiki-grid");
+      grid.innerHTML = SITE_CONFIG.wikis.map(item => `
+        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="glass-card glass-surface">
+          <div class="card-badge ${escapeHtml(item.tone || 'tone-slate')}" aria-hidden="true">
+            ${ICONS.book}
+          </div>
+          <div class="card-body">
+            <div class="card-title">${escapeHtml(item.name)}</div>
+            <div class="card-sub">${escapeHtml(formatDisplayUrl(item.url))}</div>
+          </div>
+          <span class="card-arrow" aria-hidden="true">${ICONS.arrow}</span>
+        </a>
+      `).join("");
+      bindCardSheen(grid);
+    }
+
+    function renderLinks() {
+      const container = document.getElementById("links-container");
+      if (!SITE_CONFIG.links || SITE_CONFIG.links.length === 0) {
+        container.innerHTML = `
+          <div class="links-placeholder glass-surface">
+            <div class="links-placeholder-inner">待补充</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="links-grid">
+          ${SITE_CONFIG.links.map(item => `
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="glass-card glass-surface">
+              <div class="card-badge ${escapeHtml(item.tone || 'tone-slate')}" aria-hidden="true">
+                ${ICONS.link}
+              </div>
+              <div class="card-body">
+                <div class="card-title">${escapeHtml(item.name)}</div>
+                <div class="card-sub">${escapeHtml(formatDisplayUrl(item.url))}</div>
+              </div>
+              <span class="card-arrow" aria-hidden="true">${ICONS.arrow}</span>
+            </a>
+          `).join("")}
+        </div>
+      `;
+      bindCardSheen(container);
+    }
+
+    /* 主题切换 */
+    function updateThemeIcon() {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      document.getElementById("theme-btn").innerHTML = isDark ? ICONS.sun : ICONS.moon;
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        try { localStorage.setItem("viking21-theme", "light"); } catch (e) {}
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        try { localStorage.setItem("viking21-theme", "dark"); } catch (e) {}
+      }
+      updateThemeIcon();
+    }
+
+    /* Spotlight 搜索 */
+    const overlay = document.getElementById("spotlight-overlay");
+    const searchInput = document.getElementById("spotlight-input");
+    const spotlightList = document.getElementById("spotlight-list");
+    let filteredItems = [];
+    let activeIdx = 0;
+
+    function getAllItems() {
+      const wikis = SITE_CONFIG.wikis.map(w => ({ type: "知识库", name: w.name, url: w.url }));
+      const links = (SITE_CONFIG.links || []).map(l => ({ type: "链接", name: l.name, url: l.url }));
+      return [...wikis, ...links];
+    }
+
+    function openSpotlight() {
+      overlay.classList.add("open");
+      searchInput.value = "";
+      activeIdx = 0;
+      renderSpotlight("");
+      setTimeout(() => searchInput.focus(), 40);
+    }
+
+    function closeSpotlight() {
+      overlay.classList.remove("open");
+      searchInput.blur();
+    }
+
+    function renderSpotlight(query) {
+      const q = query.trim().toLowerCase();
+      const all = getAllItems();
+      filteredItems = q
+        ? all.filter(i => i.name.toLowerCase().includes(q) || i.url.toLowerCase().includes(q))
+        : all;
+
+      if (activeIdx >= filteredItems.length) activeIdx = 0;
+
+      if (filteredItems.length === 0) {
+        spotlightList.innerHTML = `<div class="spotlight-empty">无匹配结果</div>`;
+        return;
+      }
+
+      spotlightList.innerHTML = filteredItems.map((item, idx) => `
+        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="spotlight-item ${idx === activeIdx ? 'active' : ''}" data-idx="${idx}">
+          <div class="spotlight-item-left">
+            <span class="spotlight-tag">${escapeHtml(item.type)}</span>
+            <span class="spotlight-name">${escapeHtml(item.name)}</span>
+          </div>
+          <span style="opacity: 0.7; font-size: 12px;">↗</span>
+        </a>
+      `).join("");
+
+      spotlightList.querySelectorAll(".spotlight-item").forEach(el => {
+        el.addEventListener("mouseenter", () => {
+          activeIdx = Number(el.dataset.idx);
+          syncActiveSpotlight();
+        });
+        el.addEventListener("click", closeSpotlight);
+      });
+    }
+
+    function syncActiveSpotlight() {
+      spotlightList.querySelectorAll(".spotlight-item").forEach((el, idx) => {
+        el.classList.toggle("active", idx === activeIdx);
+        if (idx === activeIdx) el.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    /* 事件绑定 */
+    document.getElementById("brand-name").textContent = SITE_CONFIG.brand;
+    document.title = SITE_CONFIG.brand;
+
+    document.getElementById("theme-btn").addEventListener("click", toggleTheme);
+    document.getElementById("search-btn").addEventListener("click", openSpotlight);
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeSpotlight();
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      activeIdx = 0;
+      renderSpotlight(e.target.value);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        overlay.classList.contains("open") ? closeSpotlight() : openSpotlight();
+        return;
+      }
+      if (!overlay.classList.contains("open")) return;
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSpotlight();
+      } else if (e.key === "ArrowDown" && filteredItems.length > 0) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % filteredItems.length;
+        syncActiveSpotlight();
+      } else if (e.key === "ArrowUp" && filteredItems.length > 0) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + filteredItems.length) % filteredItems.length;
+        syncActiveSpotlight();
+      } else if (e.key === "Enter" && filteredItems[activeIdx]) {
+        e.preventDefault();
+        window.open(filteredItems[activeIdx].url, "_blank", "noopener,noreferrer");
+        closeSpotlight();
+      }
+    });
+
+    updateThemeIcon();
+    renderWikis();
+    renderLinks();
+  </script>
+</body>
+</html>
